@@ -1,200 +1,144 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'styled_text.dart';
 
 final randomizer = Random();
 
 class DiceRoller extends StatefulWidget {
   const DiceRoller({super.key, required this.onGameResult});
 
-  // Callback: true = win, false = lose, null = reset/playing
-  final void Function(bool? result) onGameResult;
+  final void Function(bool?) onGameResult;
 
   @override
-  State<DiceRoller> createState() => _DiceRollerState();
+  State<DiceRoller> createState() {
+    return _DiceRollerState();
+  }
 }
 
 class _DiceRollerState extends State<DiceRoller> {
-  static const int maxChances = 5;
-  static const int goalScore = 20;
 
-  int currentDiceRoll = 1;
-  List<int?> rollHistory = List.filled(5, null);
-  int chancesUsed = 0;
-  bool roundOver = false;
+  var currentDiceRoll = 2;
 
-  int get totalScore =>
-      rollHistory.fold(0, (sum, val) => sum + (val ?? 0));
+  int score = 0;
+  int chancesLeft = 5;
 
-  bool get isWin => roundOver && totalScore >= goalScore;
+  List<int?> history = [null, null, null, null, null];
+
+  bool gameFinished = false;
 
   void rollDice() {
-    if (roundOver) {
-      // Reset for next round
-      setState(() {
-        currentDiceRoll = 1;
-        rollHistory = List.filled(5, null);
-        chancesUsed = 0;
-        roundOver = false;
-      });
-      widget.onGameResult(null);
-      return;
-    }
-
-    if (chancesUsed >= maxChances) return;
 
     setState(() {
-      currentDiceRoll = randomizer.nextInt(6) + 1;
-      rollHistory[chancesUsed] = currentDiceRoll;
-      chancesUsed++;
-      if (chancesUsed >= maxChances) {
-        roundOver = true;
+
+      // restart game
+      if (gameFinished) {
+        score = 0;
+        chancesLeft = 5;
+        history = [null, null, null, null, null];
+        gameFinished = false;
+        widget.onGameResult(null);
+        return;
       }
+
+      if (chancesLeft > 0) {
+
+        currentDiceRoll = randomizer.nextInt(6) + 1;
+
+        int index = 5 - chancesLeft;
+        history[index] = currentDiceRoll;
+
+        score += currentDiceRoll;
+
+        chancesLeft--;
+
+        if (chancesLeft == 0) {
+
+          gameFinished = true;
+
+          if (score >= 20) {
+            widget.onGameResult(true);
+          } else {
+            widget.onGameResult(false);
+          }
+
+        }
+
+      }
+
     });
 
-    if (roundOver) {
-      widget.onGameResult(isWin);
-    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final chancesLeft = maxChances - chancesUsed;
-    final progress = (totalScore / goalScore).clamp(0.0, 1.0);
+  Widget build(context) {
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Dice Image ──
-          Image.asset(
-            'assets/images/dice-$currentDiceRoll.png',
-            width: 200,
-          ),
-          const SizedBox(height: 20),
+    double progress = score / 20;
+    if (progress > 1) progress = 1;
 
-          // ── Round History (shows "--" before each roll) ──
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(maxChances, (i) {
-              final val = rollHistory[i];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: val != null
-                      ? Colors.white.withValues(alpha: 0.25)
-                      : Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.4),
-                    width: 1.5,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    val != null ? '$val' : '--',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 16),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
 
-          // ── Chances Left ──
-          Text(
-            'Chance left: $chancesLeft',
-            style: const TextStyle(color: Colors.white, fontSize: 20),
-          ),
-          const SizedBox(height: 6),
+        Image.asset(
+          'assets/images/dice-$currentDiceRoll.png',
+          width: 200,
+        ),
 
-          // ── Total Score ──
-          Text(
-            'Your score: $totalScore/$goalScore',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 20),
+        const SizedBox(height: 20),
 
-          // ── Progress Bar ──
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Progress to goal',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 13,
-                      ),
-                    ),
-                    Text(
-                      '${(progress * 100).toInt()}%',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 14,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      progress >= 1.0 ? Colors.greenAccent : Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+        // dice history
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: history.map((value) {
 
-          // ── Win / Lose Message ──
-          if (roundOver)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                isWin ? '🎉 You win!' : '😢 You lose',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
+            return Padding(
+              padding: const EdgeInsets.all(6),
+              child: StyledText(
+                value == null ? "--" : value.toString(),
               ),
-            ),
+            );
 
-          // ── Roll Dice / Play Again Button ──
-          TextButton(
-            onPressed: rollDice,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              textStyle: const TextStyle(fontSize: 28),
-            ),
-            child: Text(
-              roundOver ? 'Play again' : 'Roll Dice',
-              style: const TextStyle(color: Colors.white, fontSize: 28),
-            ),
+          }).toList(),
+        ),
+
+        const SizedBox(height: 10),
+
+        StyledText("Chance left: $chancesLeft"),
+
+        const SizedBox(height: 6),
+
+        StyledText("Your score: $score / 20"),
+
+        const SizedBox(height: 20),
+
+        SizedBox(
+          width: 220,
+          child: LinearProgressIndicator(
+            value: progress,
+            backgroundColor: Colors.white30,
+            color: Colors.greenAccent,
           ),
-        ],
-      ),
+        ),
+
+        const SizedBox(height: 20),
+
+        if (gameFinished)
+          StyledText(score >= 20 ? "You win!" : "You lose"),
+
+        const SizedBox(height: 10),
+
+        TextButton(
+          onPressed: rollDice,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+            textStyle: const TextStyle(fontSize: 28),
+          ),
+          child: StyledText(
+            gameFinished ? "Play again" : "Roll Dice",
+          ),
+        )
+
+      ],
     );
   }
 }
